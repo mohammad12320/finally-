@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "114693419080-qefg9e0rrhhqv9n9k7vhckdtg99b1393.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.anjezli.anjezli_app",
+            "certificate_hash": "af621621ee3318b171d11e71b305889371c954e0"
+          }
+        },
+        {
           "client_id": "114693419080-6064fi9776bq6a3grc3nh2dcuval7v9l.apps.googleusercontent.com",
           "client_type": 3
         }
