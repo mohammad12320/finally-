@@ -1,0 +1,35 @@
+name: Create first admin (run once)
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Email of an existing Firebase Auth user (create it first in Authentication > Users)
+        required: true
+      add_another:
+        description: Add an additional admin (an admin already exists)
+        type: boolean
+        default: false
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Grant admin
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          EMAIL: ${{ inputs.email }}
+          ANOTHER: ${{ inputs.add_another }}
+        run: |
+          [ -n "$SA" ] && [ -n "$PID" ] || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_JSON / FIREBASE_PROJECT_ID secrets"; exit 1; }
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm --prefix scripts install --silent
+          EXTRA=""; [ "$ANOTHER" = "true" ] && EXTRA="--add-another"
+          node scripts/bootstrap-admin.js --project "$PID" --email "$EMAIL" --yes $EXTRA

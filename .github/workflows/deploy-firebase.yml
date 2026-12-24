@@ -1,0 +1,65 @@
+name: Deploy Firebase (free mode = Firestore rules only; set variable BLAZE_ENABLED=true for functions/storage/hosting)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Credentials
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          [ -n "$SA" ] || { echo "::error::Missing secret FIREBASE_SERVICE_ACCOUNT_JSON"; exit 1; }
+          [ -n "$PID" ] || { echo "::error::Missing secret FIREBASE_PROJECT_ID"; exit 1; }
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      - name: Admin dashboard web config
+        if: ${{ vars.BLAZE_ENABLED == 'true' }}
+        env:
+          CFG: ${{ secrets.ADMIN_WEB_CONFIG_JSON }}
+        run: |
+          if [ -n "$CFG" ]; then
+            node -e "const c=JSON.parse(process.env.CFG); require('fs').writeFileSync('admin_web/firebase-config.js','export const firebaseConfig = '+JSON.stringify(c,null,2)+';\nexport const FUNCTIONS_REGION = \"europe-west1\";\n')"
+          fi
+          if grep -q "REPLACE_ME" admin_web/firebase-config.js; then
+            echo "::error::admin_web/firebase-config.js still has REPLACE_ME. Add the secret ADMIN_WEB_CONFIG_JSON (the Web app config JSON from Firebase) or edit the file."
+            exit 1
+          fi
+
+      - name: Functions environment (App Check switch)
+        if: ${{ vars.BLAZE_ENABLED == 'true' }}
+        env:
+          ENFORCE: ${{ vars.ENFORCE_APP_CHECK }}
+        run: echo "ENFORCE_APP_CHECK=${ENFORCE:-false}" > functions/.env
+
+      - name: Build functions
+        if: ${{ vars.BLAZE_ENABLED == 'true' }}
+        run: |
+          npm --prefix functions install
+          npm --prefix functions run build
+
+      - name: Deploy
+        env:
+          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          BLAZE: ${{ vars.BLAZE_ENABLED }}
+        run: |
+          TARGETS="firestore"
+          if [ "$BLAZE" = "true" ]; then TARGETS="firestore,storage,functions,hosting"; fi
+          echo "Deploying: $TARGETS"
+          npx --yes firebase-tools@latest deploy --only "$TARGETS" --project "$PID" --non-interactive --force
+
+      - name: Show dashboard URL
+        env:
+          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          echo "### Admin dashboard: https://$PID.web.app" >> "$GITHUB_STEP_SUMMARY"
