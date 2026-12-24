@@ -672,6 +672,7 @@ class _HomeTabState extends State<HomeTab> {
       ),
     );
   }
+}
 
 class _NearbyEmptyCard extends StatelessWidget {
   const _NearbyEmptyCard({
