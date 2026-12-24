@@ -145,6 +145,18 @@ class _AuthScreenState extends State<AuthScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  Widget _link(String label, Widget Function() page) => InkWell(
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.primary,
+                  decoration: TextDecoration.underline)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -158,7 +170,7 @@ class _AuthScreenState extends State<AuthScreen> {
               padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
               children: [
                 FadeSlideIn(child: Container(
-                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                   decoration: BoxDecoration(
                     gradient: AppColors.brand,
                     borderRadius: BorderRadius.circular(28),
@@ -166,17 +178,17 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   child: Column(children: [
                     Floaty(child: Container(
-                      width: 76,
-                      height: 76,
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(23),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: Colors.white24),
                       ),
-                      child: const Icon(Icons.home_repair_service_rounded, size: 42, color: Colors.white),
+                      child: const Icon(Icons.home_repair_service_rounded, size: 28, color: Colors.white),
                     )),
                     const SizedBox(height: 14),
-                    Text(tr('أنجز لي', 'Anjezli'), style: TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w900)),
+                    Text(tr('أنجز لي', 'Anjezli'), style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 5),
                     Text(tr('خدمتك أقرب مما تتخيّل', 'Your service is closer than you think'), style: TextStyle(color: Colors.white70, fontSize: 14)),
                     const SizedBox(height: 18),
@@ -187,7 +199,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ]),
                   ]),
                 )),
-                const SizedBox(height: 25),
+                const SizedBox(height: 16),
                 Text(tr('أهلاً فيك من جديد', 'Welcome back'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 5),
                 Text(tr('سجّل دخولك واطلب الخدمة اللي تحتاجها بكل سهولة', 'Sign in and request the service you need'),
@@ -208,21 +220,16 @@ class _AuthScreenState extends State<AuthScreen> {
                         dense: true,
                         value: _agreed,
                         onChanged: _loading ? null : (v) => setState(() => _agreed = v ?? false),
-                        title: Text(tr('أوافق على شروط الاستخدام وسياسة الخصوصية', 'I accept the Terms of Use and Privacy Policy'), style: TextStyle(fontSize: 12, height: 1.4)),
+                        title: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(tr('أوافق على ', 'I accept the '), style: const TextStyle(fontSize: 12)),
+                            _link(tr('شروط الاستخدام', 'Terms of Use'), LegalScreen.terms),
+                            Text(tr(' و', ' and '), style: const TextStyle(fontSize: 12)),
+                            _link(tr('سياسة الخصوصية', 'Privacy Policy'), LegalScreen.privacy),
+                          ],
+                        ),
                         controlAffinity: ListTileControlAffinity.leading,
-                      ),
-                      Wrap(
-                        spacing: 4,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LegalScreen.terms())),
-                            child: Text(tr('شروط الاستخدام', 'Terms of Use'), style: TextStyle(fontSize: 12)),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LegalScreen.privacy())),
-                            child: Text(tr('سياسة الخصوصية', 'Privacy Policy'), style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
                       ),
                       const SizedBox(height: 4),
                       OutlinedButton.icon(
@@ -284,11 +291,19 @@ class _AuthScreenState extends State<AuthScreen> {
             PositionedDirectional(
               top: 30,
               end: 30,
-              child: IconButton.filledTonal(
-                tooltip: tr('اللغة والمظهر', 'Language and theme'),
-                onPressed: () => showQuickSettings(context),
-                icon: const Icon(Icons.tune_rounded),
-              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton.filledTonal(
+                  tooltip: tr('اللغة', 'Language'),
+                  onPressed: () => showLanguageSheet(context),
+                  icon: const Icon(Icons.language),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: tr('المظهر', 'Theme'),
+                  onPressed: () => showThemeSheet(context),
+                  icon: const Icon(Icons.brightness_6_outlined),
+                ),
+              ]),
             ),
             if (_loading)
               Positioned.fill(
