@@ -56,18 +56,36 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     setState(() => _loading = true);
     try {
-      final gUser = await GoogleSignIn().signIn();
-      if (gUser == null) return;
+      final googleSignIn = GoogleSignIn(
+        // client_type: 3 من google-services.json
+        serverClientId: '114693419080-6064fi9776bq6a3grc3nh2dcuval7v9l.apps.googleusercontent.com',
+      );
+
+      final gUser = await googleSignIn.signIn();
+      if (gUser == null) return; // المستخدم ألغى العملية
+
       final gAuth = await gUser.authentication;
+
+      if (gAuth.idToken == null) {
+        _showMsg(tr(
+          'فشل الحصول على رمز Google. تأكد من إعدادات Firebase.',
+          'Failed to get Google idToken. Check Firebase setup.',
+        ));
+        return;
+      }
+
       final cred = GoogleAuthProvider.credential(
         accessToken: gAuth.accessToken,
         idToken: gAuth.idToken,
       );
+
       final result = await FirebaseAuth.instance.signInWithCredential(cred);
       final user = result.user;
       if (user != null) await _recordConsent(user);
       await NotificationService.instance.syncToken();
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('GOOGLE SIGN-IN ERROR: $e');
+      debugPrintStack(stackTrace: st);
       _showMsg('${tr('تعذّر تسجيل الدخول عبر Google.', 'Google sign-in failed.')} ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _loading = false);
