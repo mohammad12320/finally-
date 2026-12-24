@@ -9,6 +9,7 @@ import 'core/services/theme_controller.dart';
 import 'core/ui/motion.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'features/auth/auth_screen.dart';
+import 'features/onboarding/screens/language_selection_screen.dart';
 import 'features/auth/banned_screen.dart';
 import 'features/auth/complete_profile_screen.dart';
 import 'features/home/home_tab.dart';
@@ -173,8 +174,25 @@ class AnjezliApp extends StatelessWidget {
         );
         return child ?? const SizedBox.shrink();
       },
-      home: const _AuthGate(),
+      home: const _StartupGate(),
     ),
+    );
+  }
+}
+
+class _StartupGate extends StatelessWidget {
+  const _StartupGate();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Locale>(
+      valueListenable: LocaleController.locale,
+      builder: (context, _, __) {
+        if (LocaleController.needsInitialSelection) {
+          return const LanguageSelectionScreen();
+        }
+        return const _AuthGate();
+      },
     );
   }
 }
