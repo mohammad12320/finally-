@@ -55,6 +55,10 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
     setState(() => _loading = true);
+    // Grabbed early: this screen may be gone by the time a later step fails.
+    final messenger = ScaffoldMessenger.of(context);
+    void report(String m) => messenger.showSnackBar(
+        SnackBar(content: Text(m), duration: const Duration(seconds: 20)));
     try {
       final googleSignIn = GoogleSignIn(
         // client_type: 3 من google-services.json
@@ -81,12 +85,24 @@ class _AuthScreenState extends State<AuthScreen> {
 
       final result = await FirebaseAuth.instance.signInWithCredential(cred);
       final user = result.user;
-      if (user != null) await _recordConsent(user);
-      await NotificationService.instance.syncToken();
+      if (user != null) {
+        try {
+          await _recordConsent(user);
+        } catch (e) {
+          debugPrint('CONSENT ERROR: $e');
+          report('Firestore: $e');
+        }
+      }
+      try {
+        await NotificationService.instance.syncToken();
+      } catch (e) {
+        debugPrint('TOKEN ERROR: $e');
+        report('Notifications: $e');
+      }
     } catch (e, st) {
       debugPrint('GOOGLE SIGN-IN ERROR: $e');
       debugPrintStack(stackTrace: st);
-      _showMsg('${tr('تعذّر تسجيل الدخول عبر Google.', 'Google sign-in failed.')} ${friendlyError(e)}');
+      report('Google: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
