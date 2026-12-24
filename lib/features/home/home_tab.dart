@@ -8,7 +8,7 @@ import '../../core/ui/motion.dart';
 import '../../core/ui/tiles.dart';
 import '../../core/ui/widgets.dart';
 import 'provider_count_banner.dart';
-import '../../core/ui/quick_settings_sheet.dart';
+import 'widgets/home_preferences_panel.dart';
 import '../maps/map_utils.dart';
 import '../maps/providers_map_screen.dart';
 import '../../data/repositories/provider_repository.dart';
@@ -279,20 +279,6 @@ class _HomeTabState extends State<HomeTab> {
               Text(tr('خدمات تثق بها', 'Services you trust'), style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
             ])),
           ]),
-          actions: [
-            IconButton.filledTonal(
-              tooltip: tr('اللغة', 'Language'),
-              onPressed: () => showLanguageSheet(context),
-              icon: const Icon(Icons.language),
-            ),
-            const SizedBox(width: 4),
-            IconButton.filledTonal(
-              tooltip: tr('المظهر', 'Theme'),
-              onPressed: () => showThemeSheet(context),
-              icon: const Icon(Icons.brightness_6_outlined),
-            ),
-            const SizedBox(width: 12),
-          ],
         ),
         body: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -330,6 +316,8 @@ class _HomeTabState extends State<HomeTab> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    const HomePreferencesPanel(),
                     if (query.isEmpty) ...[
                     const SizedBox(height: 18),
                     if (_lat == null) ...[
