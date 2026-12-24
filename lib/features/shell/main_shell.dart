@@ -159,7 +159,7 @@ class _FancyNavBar extends StatelessWidget {
           children: [
             for (var i = 0; i < items.length; i++)
               Expanded(
-                flex: i == selected ? 5 : 3,
+                flex: 1,
                 child: _NavButton(
                   item: items[i],
                   selected: i == selected,
@@ -197,7 +197,7 @@ class _NavButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
-        height: 52,
+        height: 58,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           gradient: selected
@@ -218,27 +218,22 @@ class _NavButton extends StatelessWidget {
                 ]
               : const [],
         ),
-        child: Row(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             icon,
-            AnimatedSize(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutCubic,
-              child: selected
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 6),
-                      child: Text(
-                        item.label,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+            const SizedBox(height: 2),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: selected ? Colors.white : hint,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                fontSize: 11,
+                height: 1.2,
+              ),
             ),
           ],
         ),
