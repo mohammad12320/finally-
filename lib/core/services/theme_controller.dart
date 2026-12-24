@@ -1,26 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Keeps the user's theme choice (system / light / dark) and remembers it.
+/// Controls whether the app follows the phone or uses a fixed appearance.
 class ThemeController {
   ThemeController._();
 
-  static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
-  static const _key = 'theme_mode';
+  /// System automatically follows the phone's current light/dark setting.
+  static final ValueNotifier<ThemeMode> mode =
+      ValueNotifier<ThemeMode>(ThemeMode.system);
+
+  static const String _key = 'theme_mode';
 
   static Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      switch (prefs.getString(_key)) {
+      final savedMode = prefs.getString(_key);
+
+      switch (savedMode) {
         case 'light':
           mode.value = ThemeMode.light;
+          break;
         case 'dark':
           mode.value = ThemeMode.dark;
+          break;
+        case 'system':
         default:
           mode.value = ThemeMode.system;
+          break;
       }
     } catch (_) {
-      // Keep the default if storage is unavailable.
+      // Keep System: Flutter follows the phone's brightness automatically.
+      mode.value = ThemeMode.system;
     }
   }
 
@@ -29,6 +39,8 @@ class ThemeController {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, value.name);
-    } catch (_) {}
+    } catch (_) {
+      // The current session still uses the selected appearance.
+    }
   }
 }
