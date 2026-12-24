@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "114693419080",
+    "project_id": "anjazle-b06e6",
+    "storage_bucket": "anjazle-b06e6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:114693419080:android:29c5368357dbc9f48ae87d",
+        "android_client_info": {
+          "package_name": "com.anjezli.anjezli_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "114693419080-p4g2ovkrtis272dm8mad2j4ru0cgig4s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.anjezli.anjezli_app",
+            "certificate_hash": "c54565af904f7262bbf0228bbbe10653b5b215ee"
+          }
+        },
+        {
+          "client_id": "114693419080-6064fi9776bq6a3grc3nh2dcuval7v9l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBjJD9aTJ8vK2mHvN3sS96BAiF3s8UYJuQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "114693419080-6064fi9776bq6a3grc3nh2dcuval7v9l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

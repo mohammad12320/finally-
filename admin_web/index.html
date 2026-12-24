@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>أنجز لي — لوحة الإدارة</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--text:#172b45;--muted:#66758a;--line:#e3eaf0;--pri:#087f80;--pri-dark:#06696a;--accent:#7652b8;--mint:#72d6b2;--ok:#168a68;--bad:#b42318;--shadow:0 12px 32px rgba(20,43,74,.07)}
+  @media (prefers-color-scheme:dark){:root{--bg:#101923;--card:#172333;--text:#edf4fa;--muted:#aab8c8;--line:#2b3b4d;--pri:#55cdb8;--pri-dark:#35a987;--accent:#b69ae8;--mint:#72d6b2;--ok:#34d399;--bad:#f97066;--shadow:0 12px 32px rgba(0,0,0,.18)}}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px max(20px,calc((100% - 1120px)/2));background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header strong{font-size:1.08rem;font-weight:850}header strong::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mint);margin-inline-end:9px;box-shadow:0 0 0 4px color-mix(in srgb,var(--mint) 18%,transparent)}main{max-width:1120px;margin:0 auto;padding:24px 20px}
+  nav{display:flex;gap:9px;margin-bottom:18px;flex-wrap:wrap}
+  button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:9px 15px;border-radius:11px;transition:transform .15s,border-color .15s,background .15s}
+  button:hover:not(:disabled){transform:translateY(-1px);border-color:var(--pri)}button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}button.pri:hover{background:var(--pri-dark)}button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+  button[data-tab="plan"]{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}button[data-tab="plan"]:hover{border-color:var(--accent)}button[aria-selected=true]{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,var(--card));color:var(--pri);font-weight:800}button:disabled{opacity:.5;cursor:default}
+  input,textarea,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);outline:none}input:focus,textarea:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 15%,transparent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:19px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.grow{flex:1;min-width:240px}.muted{color:var(--muted);font-size:.9em}.tag{padding:3px 10px;border-radius:99px;font-size:.8em;border:1px solid var(--line);background:var(--bg)}
+  img.proof{max-width:260px;max-height:260px;border-radius:12px;border:1px solid var(--line);object-fit:contain}label{display:block;margin:12px 0 5px;font-weight:700;font-size:.92rem}#login{max-width:410px;margin:12vh auto;padding:26px}#login h2{margin-top:0;font-size:1.35rem}
+  #loginBtn{width:100%;margin-top:12px;min-height:45px}.err{color:var(--bad)}.hidden{display:none}#msg{padding:5px 2px;min-height:30px}
+  @media(max-width:600px){header{padding:12px 14px}main{padding:16px 12px}#login{margin:8vh 14px;padding:21px}.row{gap:10px}img.proof{max-width:100%;max-height:220px}}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2>لوحة إدارة أنجز لي</h2>
+  <label>البريد الإلكتروني</label><input id="email" type="email" autocomplete="username">
+  <label>كلمة المرور</label><input id="pass" type="password" autocomplete="current-password">
+  <p id="loginErr" class="err"></p>
+  <button class="pri" id="loginBtn">دخول</button>
+  <p style="text-align:center;margin:12px 0 0"><a href="#" id="forgot" class="muted">نسيت كلمة المرور؟</a></p>
+</div>
+<div id="app" class="hidden">
+  <header><strong>أنجز لي — الإدارة</strong><span><span id="who" class="muted"></span> <button id="logout">خروج</button></span></header>
+  <main>
+    <nav id="tabs">
+      <button data-tab="overview" aria-selected="true">نظرة عامة</button>
+      <button data-tab="payments">المدفوعات</button>
+      <button data-tab="providers">المزوّدون</button>
+      <button data-tab="accounts">إدارة الحسابات</button>
+      <button data-tab="reports">البلاغات</button>
+      <button data-tab="plan">الخطة والسعر</button>
+      <button data-tab="audit">سجل العمليات</button>
+    </nav>
+    <p id="msg" class="muted" role="status"></p>
+    <section id="view"></section>
+  </main>
+</div>
+
+<script type="module">
+import { firebaseConfig, FUNCTIONS_REGION } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, collection, query, where, orderBy, limit, getDocs, startAfter, getCountFromServer, documentId } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getStorage, ref, getDownloadURL, listAll } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
+const fns = getFunctions(app, FUNCTIONS_REGION);
+const call = (name, data) => httpsCallable(fns, name)(data).then(r => r.data);
+
+const $ = (id) => document.getElementById(id);
+// Build DOM safely: all dynamic text goes through textContent (no innerHTML => no XSS).
+function h(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+}
+const msg = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = bad ? "err" : "muted"; };
+const fmt = (ts) => ts?.toDate ? ts.toDate().toLocaleString("ar-JO") : "";
+const errText = (e) => e?.message?.replace(/^.*?:\s*/, "") || "حدث خطأ";
+
+let tab = "overview";
+
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch { $("loginErr").textContent = "بيانات الدخول غير صحيحة"; }
+};
+$("logout").onclick = () => signOut(auth);
+$("forgot").onclick = async (e) => {
+  e.preventDefault();
+  const em = $("email").value.trim();
+  if (!em) { $("loginErr").textContent = "اكتب بريدك الإلكتروني أولاً"; return; }
+  try { await sendPasswordResetEmail(auth, em); $("loginErr").textContent = ""; alert("إذا كان الحساب موجوداً فسيصلك رابط إعادة تعيين كلمة المرور."); }
+  catch { $("loginErr").textContent = "تعذر إرسال الرابط، تحقق من البريد"; }
+};
+
+onAuthStateChanged(auth, async (user) => {
+  $("login").classList.toggle("hidden", !!user);
+  $("app").classList.add("hidden");
+  if (!user) return;
+  // UI gate only: real enforcement is in Firestore/Storage rules and the callables.
+  const isAdmin = (await getDoc(doc(db, "admins", user.uid)).catch(() => null))?.exists();
+  if (!isAdmin) { await signOut(auth); $("loginErr").textContent = "هذا الحساب لا يملك صلاحية الإدارة"; return; }
+  $("who").textContent = user.email;
+  $("app").classList.remove("hidden");
+  render();
+});
+
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  tab = b.dataset.tab;
+  for (const x of $("tabs").children) x.setAttribute("aria-selected", String(x === b));
+  render();
+});
+
+async function render() {
+  msg("جارٍ التحميل…");
+  $("view").replaceChildren();
+  try { await ({ overview: viewOverview, payments: viewPayments, providers: viewProviders, accounts: viewAccounts, reports: viewReports, plan: viewPlan, audit: viewAudit })[tab](); msg(""); }
+  catch (e) { msg(errText(e), true); }
+}
+
+async function viewPayments() {
+  const snap = await getDocs(query(collection(db, "payments"), where("status", "==", "pending_review"), orderBy("createdAt", "asc"), limit(50)));
+  if (snap.empty) { $("view").append(h("p", { class: "muted" }, "لا توجد إيصالات بانتظار المراجعة")); return; }
+  for (const d of snap.docs) {
+    const p = d.data();
+    const img = h("img", { class: "proof", alt: "إيصال الدفع" });
+    getDownloadURL(ref(storage, p.proofPath)).then(u => img.src = u).catch(() => img.replaceWith(h("span", { class: "err" }, "تعذر تحميل الإيصال")));
+    const note = h("input", { placeholder: "ملاحظة (إلزامية عند الرفض)", maxlength: "500" });
+    const prov = h("span", { class: "muted" }, "…");
+    getDoc(doc(db, "providers", p.providerId)).then(s => { prov.textContent = `${s.data()?.name || "—"} · ${s.data()?.service || ""} · ${s.data()?.city || ""}`; });
+    const act = (decision) => async (ev) => {
+      if (decision === "reject" && note.value.trim().length < 3) return msg("اكتب سبب الرفض", true);
+      if (!confirm(decision === "approve" ? "تأكيد قبول الدفع وتفعيل 30 يومًا؟" : "تأكيد رفض الدفع؟")) return;
+      ev.target.disabled = true;
+      try { await call("reviewSubscriptionPayment", { paymentId: d.id, decision, note: note.value.trim() }); render(); }
+      catch (e) { msg(errText(e), true); ev.target.disabled = false; }
+    };
+    $("view").append(h("div", { class: "card row" },
+      img,
+      h("div", { class: "grow" },
+        h("div", {}, h("strong", {}, `${p.amount} ${p.currency}`), " ", h("span", { class: "tag" }, "بانتظار المراجعة")),
+        h("div", {}, prov),
+        h("div", {}, "المرجع: ", h("code", {}, p.paymentReference)),
+        h("div", { class: "muted" }, fmt(p.createdAt)),
+        h("label", {}, "ملاحظة"), note,
+        h("p", {}, h("button", { class: "ok", onclick: act("approve") }, "قبول وتفعيل"), " ", h("button", { class: "bad", onclick: act("reject") }, "رفض")))));
+  }
+}
+
+async function viewProviders() {
+  const PAGE = 50;
+  let last = null, all = [];
+  const search = h("input", { placeholder: "بحث بالاسم أو المدينة أو الخدمة", style: "flex:1;min-width:200px" });
+  const filter = h("select", { style: "width:auto" },
+    h("option", { value: "all" }, "الكل"),
+    h("option", { value: "unverified" }, "غير موثّقين"),
+    h("option", { value: "verified" }, "موثّقون"),
+    h("option", { value: "nosub" }, "بدون اشتراك فعّال"));
+  const list = h("div", {});
+  const more = h("button", {}, "تحميل المزيد");
+  const matches = (p) => {
+    const q = search.value.trim().toLowerCase();
+    if (q && !`${p.name || ""} ${p.city || ""} ${p.service || ""}`.toLowerCase().includes(q)) return false;
+    if (filter.value === "unverified") return !p.verified;
+    if (filter.value === "verified") return !!p.verified;
+    if (filter.value === "nosub") return p.subscriptionStatus !== "active";
+    return true;
+  };
+  const card = (d) => {
+    const p = d.data();
+    const docsBox = h("div", { class: "row" });
+    const btnDocs = h("button", { onclick: async () => {
+      btnDocs.disabled = true;
+      try {
+        const lst = await listAll(ref(storage, `verification/${d.id}`));
+        if (!lst.items.length) docsBox.append(h("span", { class: "muted" }, "لا توجد مستندات"));
+        for (const it of lst.items) {
+          const url = await getDownloadURL(it);
+          const img = h("img", { class: "proof", alt: "مستند" }); img.src = url;
+          docsBox.append(h("a", { href: url, target: "_blank", rel: "noopener" }, img));
+        }
+      } catch (e) { msg(errText(e), true); }
+    } }, "عرض مستندات الهوية");
+    const toggle = h("button", { class: p.verified ? "bad" : "ok", onclick: async (ev) => {
+      if (!confirm(p.verified ? "إلغاء توثيق هذا المزوّد؟" : "توثيق هذا المزوّد؟")) return;
+      ev.target.disabled = true;
+      try { await call("setProviderVerified", { providerId: d.id, verified: !p.verified }); render(); }
+      catch (e) { msg(errText(e), true); ev.target.disabled = false; }
+    } }, p.verified ? "إلغاء التوثيق" : "توثيق");
+    return h("div", { class: "card" },
+      h("strong", {}, p.name || "—"), " ",
+      h("span", { class: "tag" }, p.verified ? "موثّق" : "غير موثّق"), " ",
+      h("span", { class: "tag" }, `اشتراك: ${p.subscriptionStatus || "لا يوجد"}`),
+      h("div", { class: "muted" }, `${p.service || ""} · ${p.city || ""} · ينتهي: ${fmt(p.subscriptionEndsAt) || "—"}`),
+      h("p", {}, toggle, " ", btnDocs), docsBox);
+  };
+  const paint = () => {
+    list.replaceChildren();
+    const shown = all.filter((d) => matches(d.data()));
+    if (!shown.length) list.append(h("p", { class: "muted" }, "لا توجد نتائج"));
+    for (const d of shown) list.append(card(d));
+  };
+  const load = async () => {
+    more.disabled = true;
+    const qy = last
+      ? query(collection(db, "providers"), orderBy("createdAt", "desc"), startAfter(last), limit(PAGE))
+      : query(collection(db, "providers"), orderBy("createdAt", "desc"), limit(PAGE));
+    const snap = await getDocs(qy);
+    all = all.concat(snap.docs);
+    last = snap.docs[snap.docs.length - 1] || last;
+    more.disabled = false;
+    more.classList.toggle("hidden", snap.size < PAGE);
+    paint();
+  };
+  more.onclick = () => load().catch((e) => msg(errText(e), true));
+  search.oninput = paint; filter.onchange = paint;
+  $("view").append(h("div", { class: "row", style: "margin-bottom:14px" }, search, filter), list, h("p", {}, more));
+  await load();
+}
+
+async function viewAccounts() {
+  const search = h("input", { placeholder: "ابحث بالاسم أو رقم الحساب (UID)", style: "flex:1;min-width:220px" });
+  const filter = h("select", {}, h("option", { value: "all" }, "كل الحسابات"), h("option", { value: "active" }, "النشطة"), h("option", { value: "banned" }, "المحظورة"));
+  const list = h("div", {}), reload = h("button", {}, "تحديث القائمة"), more = h("button", {}, "تحميل المزيد");
+  const paint = (docs) => {
+    list.replaceChildren();
+    const q = search.value.trim().toLowerCase();
+    const rows = docs.filter(d => {
+      const u = d.data();
+      const status = u.accountStatus === "banned" ? "banned" : "active";
+      return (filter.value === "all" || filter.value === status)
+        && (!q || `${u.name || ""} ${u.displayName || ""} ${d.id}`.toLowerCase().includes(q));
+    });
+    if (!rows.length) list.append(h("p", { class: "muted" }, "لا توجد حسابات مطابقة ضمن الحسابات المحمّلة"));
+    for (const d of rows) {
+      const u = d.data(), banned = u.accountStatus === "banned";
+      const reason = h("input", { maxlength: "500", placeholder: "سبب الحظر (3 أحرف على الأقل)" });
+      const action = h("button", { class: banned ? "ok" : "bad", onclick: async (ev) => {
+        if (!banned && reason.value.trim().length < 3) return msg("أدخل سبباً واضحاً للحظر", true);
+        if (!confirm(banned ? "تأكيد فك حظر الحساب؟" : "تأكيد حظر الحساب وتعطيل تسجيل دخوله؟")) return;
+        ev.target.disabled = true;
+        try { await call("setAccountBan", { userId: d.id, banned: !banned, reason: reason.value.trim() }); msg(banned ? "تم فك الحظر" : "تم حظر الحساب وإبطال جلساته"); await load(); }
+        catch (e) { msg(errText(e), true); ev.target.disabled = false; }
+      } }, banned ? "فك الحظر" : "حظر الحساب");
+      list.append(h("div", { class: "card" },
+        h("strong", {}, u.name || u.displayName || "حساب بدون اسم"), " ",
+        h("span", { class: "tag" }, banned ? "محظور" : "نشط"),
+        h("div", { class: "muted" }, `UID: ${d.id}`),
+        banned ? h("p", { class: "muted" }, `سبب الحظر: ${u.banReason || "—"}`) : null,
+        banned ? null : h("label", {}, "سبب الحظر"), banned ? null : reason,
+        h("p", {}, action)));
+    }
+  };
+  let docs = [], last = null, exhausted = false;
+  const load = async (reset = false) => {
+    reload.disabled = more.disabled = true;
+    try {
+      if (reset) { docs = []; last = null; exhausted = false; }
+      if (exhausted) return;
+      const qy = last
+        ? query(collection(db, "users"), orderBy(documentId()), startAfter(last), limit(100))
+        : query(collection(db, "users"), orderBy(documentId()), limit(100));
+      const snap = await getDocs(qy);
+      docs = docs.concat(snap.docs);
+      last = snap.docs[snap.docs.length - 1] || last;
+      exhausted = snap.size < 100;
+      paint(docs);
+      more.classList.toggle("hidden", exhausted);
+      if (!docs.length) list.append(h("p", { class: "muted" }, "لا توجد حسابات"));
+    } finally { reload.disabled = more.disabled = false; }
+  };
+  search.oninput = () => paint(docs); filter.onchange = () => paint(docs);
+  reload.onclick = () => load(true).catch(e => msg(errText(e), true));
+  more.onclick = () => load(false).catch(e => msg(errText(e), true));
+  $("view").append(h("div", { class: "row", style: "margin-bottom:14px" }, search, filter, reload), list, h("p", {}, more));
+  await load();
+}
+
+async function viewOverview() {
+  const count = async (q) => (await getCountFromServer(q)).data().count;
+  const [providers, unverified, pendingPay, openReports] = await Promise.all([
+    count(query(collection(db, "providers"))),
+    count(query(collection(db, "providers"), where("verified", "==", false))),
+    count(query(collection(db, "payments"), where("status", "==", "pending_review"))),
+    count(query(collection(db, "reports"), where("status", "==", "open"))),
+  ]);
+  const stat = (label, n, tabName, warn) => h("button", { class: "card grow", style: "text-align:start;cursor:pointer", onclick: () => $("tabs").querySelector(`[data-tab="${tabName}"]`).click() },
+    h("div", { class: "muted" }, label),
+    h("div", { style: `font-size:2rem;font-weight:800;${warn && n > 0 ? "color:var(--bad)" : ""}` }, String(n)));
+  $("view").append(h("div", { class: "row" },
+    stat("إيصالات بانتظار المراجعة", pendingPay, "payments", true),
+    stat("بلاغات مفتوحة", openReports, "reports", true),
+    stat("مزوّدون غير موثّقين", unverified, "providers", false),
+    stat("إجمالي المزوّدين", providers, "providers", false)));
+}
+
+async function viewReports() {
+  const snap = await getDocs(query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(100)));
+  const items = snap.docs.filter((d) => !["resolved", "dismissed"].includes(d.data().status));
+  if (!items.length) { $("view").append(h("p", { class: "muted" }, "لا توجد بلاغات مفتوحة")); return; }
+  for (const d of items) {
+    const r = d.data();
+    const note = h("input", { placeholder: "ملاحظة الإدارة (اختياري)", maxlength: "500" });
+    const act = (action) => async (ev) => {
+      if (!confirm(action === "resolve" ? "تأكيد: تمت معالجة البلاغ؟" : "تأكيد: تجاهل البلاغ؟")) return;
+      ev.target.disabled = true;
+      try { await call("resolveReport", { reportId: d.id, action, note: note.value.trim() }); render(); }
+      catch (e) { msg(errText(e), true); ev.target.disabled = false; }
+    };
+    const unverify = h("button", { class: "bad", onclick: async (ev) => {
+      if (!confirm("إلغاء توثيق المزوّد المُبلَّغ عنه (يختفي من البحث فوراً)؟")) return;
+      ev.target.disabled = true;
+      try { await call("setProviderVerified", { providerId: r.targetId, verified: false }); msg("تم إلغاء التوثيق"); }
+      catch (e) { msg(errText(e), true); }
+      ev.target.disabled = false;
+    } }, "إلغاء توثيق المبلّغ عنه");
+    $("view").append(h("div", { class: "card" },
+      h("div", {}, h("span", { class: "tag" }, "بلاغ جديد"), " ", h("span", { class: "muted" }, fmt(r.createdAt))),
+      h("p", {}, r.reason || ""),
+      h("div", { class: "muted" }, "المُبلِّغ: ", h("code", {}, r.reporterId || "")),
+      h("div", { class: "muted" }, "المُبلَّغ عنه: ", h("code", {}, r.targetId || "")),
+      h("div", { class: "muted" }, "الطلب: ", h("code", {}, r.requestId || "")),
+      h("label", {}, "ملاحظة"), note,
+      h("p", {}, h("button", { class: "ok", onclick: act("resolve") }, "تمت المعالجة"), " ",
+        h("button", { onclick: act("dismiss") }, "تجاهل"), " ", unverify)));
+  }
+}
+
+async function viewPlan() {
+  const s = await getDoc(doc(db, "subscriptionPlans", "monthly"));
+  const p = s.data() || {};
+  const price = h("input", { type: "number", min: "0.01", step: "0.01", value: p.price || "" });
+  const cur = h("select", {}, h("option", { value: "JOD" }, "JOD"), h("option", { value: "AED" }, "AED"));
+  cur.value = p.currency || "JOD";
+  const instr = h("textarea", { rows: "5", maxlength: "1000", placeholder: "مثال: حوّل المبلغ إلى ... وأرفق الإيصال" });
+  instr.value = p.paymentInstructions || "";
+  const active = h("input", { type: "checkbox" }); active.checked = p.active === true;
+  $("view").append(h("div", { class: "card" },
+    h("label", {}, "سعر الاشتراك الشهري"), price,
+    h("label", {}, "العملة"), cur,
+    h("label", {}, "تعليمات الدفع (تظهر للمزوّد)"), instr,
+    h("label", {}, active, " الخطة مفعّلة (يمكن للمزوّدين الاشتراك)"),
+    h("p", {}, h("button", { class: "pri", onclick: async (ev) => {
+      ev.target.disabled = true;
+      try { await call("updateMonthlyPlan", { price: Number(price.value), currency: cur.value, paymentInstructions: instr.value, active: active.checked }); msg("تم الحفظ"); }
+      catch (e) { msg(errText(e), true); }
+      ev.target.disabled = false;
+    } }, "حفظ"))));
+}
+
+async function viewAudit() {
+  const snap = await getDocs(query(collection(db, "auditLogs"), orderBy("createdAt", "desc"), limit(100)));
+  if (snap.empty) { $("view").append(h("p", { class: "muted" }, "لا توجد عمليات مسجلة")); return; }
+  for (const d of snap.docs) {
+    const a = d.data();
+    $("view").append(h("div", { class: "card" }, h("strong", {}, a.action), " ", h("span", { class: "muted" }, fmt(a.createdAt)),
+      h("div", { class: "muted" }, `المدير: ${a.adminUid}`), h("code", {}, JSON.stringify(a.target))));
+  }
+}
+</script>
+</body>
+</html>

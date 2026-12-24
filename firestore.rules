@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'banned');
+    }
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /subscriptionPlans/{planId} {
+      allow read: if signedIn();
+      allow write: if false; // Updated only through the Admin callable function.
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.providerId == request.auth.uid);
+      allow write: if false; // Server-controlled lifecycle.
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.providerId == request.auth.uid);
+      allow create, update, delete: if false; // Submitted and reviewed through callable functions.
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && isOwner(uid);
+      match /private/{docId} {
+        allow read, write: if signedIn() && isOwner(uid);
+      }
+      match /tokens/{tokenId} {
+        allow read, write: if signedIn() && isOwner(uid);
+      }
+    }
+
+    match /providers/{uid} {
+      allow read: if (signedIn() && ((resource.data.verified == true) || isOwner(uid) || isAdmin()));
+      // A new provider can never self-grant verification, rating or subscription state.
+      allow create: if signedIn() && isOwner(uid)
+        && request.resource.data.verified == false
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0
+        && !request.resource.data.keys().hasAny(['subscriptionStatus', 'subscriptionId', 'subscriptionEndsAt', 'searchable']);
+      allow update: if isAdmin() || (
+        signedIn() && isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'ratingSum', 'ratingCount', 'subscriptionStatus', 'subscriptionId', 'subscriptionEndsAt', 'searchable'])
+      );
+      allow delete: if isAdmin() || (signedIn() && isOwner(uid));
+
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    match /requests/{requestId} {
+      // NOTE: inside sub-collections `resource` is the sub-document, so every
+      // check on the parent request must read the request explicitly.
+      function reqPath() {
+        return /databases/$(database)/documents/requests/$(requestId);
+      }
+      function reqData() {
+        return get(reqPath()).data;
+      }
+      function reqDataAfter() {
+        return getAfter(reqPath()).data;
+      }
+      function isParty() {
+        return signedIn() && (
+          resource.data.customerId == request.auth.uid ||
+          resource.data.providerId == request.auth.uid
+        );
+      }
+      function isReqParty() {
+        return signedIn() && (
+          reqData().customerId == request.auth.uid ||
+          reqData().providerId == request.auth.uid
+        );
+      }
+      function isLiveStatus() {
+        return reqData().status in ['accepted', 'on_the_way', 'arrived', 'completed'];
+      }
+      function isChatStatus() {
+        return reqData().status in ['accepted', 'on_the_way', 'arrived'];
+      }
+      function validPhone() {
+        return request.resource.data.keys().hasOnly(['phone'])
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() <= 30;
+      }
+
+      allow read: if isParty() || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'providerId', 'providerName', 'serviceId', 'when', 'description', 'status', 'expiresAt', 'createdAt', 'updatedAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.providerId is string
+        && request.resource.data.providerId != request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.when in ['now', 'today', 'tomorrow', 'week']
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(2, 'h')
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/providers/$(request.resource.data.providerId))
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.verified == true
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.subscriptionStatus == 'active'
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.searchable == true;
+
+      allow update: if signedIn() && ((
+        resource.data.customerId == request.auth.uid && (
+          (resource.data.status in ['new', 'accepted']
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+          ||
+          (resource.data.status == 'completed'
+            && !('rating' in resource.data)
+            && request.resource.data.rating is int
+            && request.resource.data.rating >= 1
+            && request.resource.data.rating <= 5
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'review', 'ratedAt']))
+        )
+      ) || (
+        resource.data.providerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (resource.data.status == 'new' && request.resource.data.status in ['accepted', 'declined']) ||
+          (resource.data.status == 'accepted' && request.resource.data.status == 'on_the_way') ||
+          (resource.data.status == 'on_the_way' && request.resource.data.status == 'arrived') ||
+          (resource.data.status == 'arrived' && request.resource.data.status == 'completed')
+        )
+      ));
+
+      function validAddress() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['address', 'lat', 'lng'])
+          && d.address is string && d.address.size() >= 5 && d.address.size() <= 300
+          && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+          && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180));
+      }
+
+      match /shared/{docId} {
+        allow read: if isReqParty() && isLiveStatus();
+        // Written in the same batch as the request (customer) or as the accept
+        // transition (provider), so the state AFTER the batch is what counts.
+        allow create: if (docId == 'customerAddress' && validAddress()
+            && reqDataAfter().customerId == request.auth.uid
+            && reqDataAfter().status == 'new')
+          || validPhone() && (
+          (docId == 'customerPhone'
+            && reqDataAfter().customerId == request.auth.uid
+            && reqDataAfter().status == 'new')
+          ||
+          (docId == 'providerPhone'
+            && reqDataAfter().providerId == request.auth.uid
+            && reqDataAfter().status == 'accepted')
+        );
+        allow update, delete: if false;
+      }
+
+      // Live position of the provider while on the way (read by both parties).
+      // Only the assigned provider may write it, only while status == on_the_way.
+      function validTrack() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['lat', 'lng', 'heading', 'updatedAt'])
+          && d.keys().hasAll(['lat', 'lng', 'updatedAt'])
+          && d.lat is number && d.lat >= -90 && d.lat <= 90
+          && d.lng is number && d.lng >= -180 && d.lng <= 180
+          && (!('heading' in d) || (d.heading is number && d.heading >= -360 && d.heading <= 360))
+          && d.updatedAt == request.time;
+      }
+
+      match /tracking/{docId} {
+        allow read: if docId == 'provider'
+          && isReqParty()
+          && reqData().status in ['on_the_way', 'arrived'];
+        allow create, update: if docId == 'provider'
+          && signedIn()
+          && reqData().providerId == request.auth.uid
+          && reqData().status == 'on_the_way'
+          && validTrack();
+        allow delete: if docId == 'provider'
+          && signedIn()
+          && reqData().providerId == request.auth.uid;
+      }
+
+      match /messages/{msgId} {
+        allow read: if isReqParty();
+        allow create: if isReqParty()
+          && isChatStatus()
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false; // Written only by Cloud Functions.
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'targetId', 'requestId', 'reason', 'status', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetId is string
+        && request.resource.data.requestId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 3
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin();
+      allow update: if false; // Resolved through the resolveReport callable.
+      allow delete: if isAdmin();
+    }
+  }
+}

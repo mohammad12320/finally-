@@ -1,0 +1,39 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+    function activeUser() {
+      return request.auth != null
+        && (!firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+          || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.accountStatus != 'banned');
+    }
+
+    match /verification/{uid}/{fileName} {
+      allow read: if (activeUser() && request.auth.uid == uid) || isAdmin();
+      allow write: if activeUser()
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Payment receipts: private. The provider may upload new files (never overwrite
+    // or delete, so evidence cannot be altered after submission) and read their own;
+    // admins can read all. No public reads, no download-token links are used.
+    match /paymentProofs/{uid}/{fileName} {
+      allow read: if (activeUser() && request.auth.uid == uid) || isAdmin();
+      allow create: if activeUser()
+        && resource == null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update, delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
