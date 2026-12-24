@@ -281,18 +281,15 @@ class _HomeTabState extends State<HomeTab> {
           ]),
           actions: [
             IconButton.filledTonal(
-              tooltip: tr('اللغة والمظهر', 'Language and theme'),
-              onPressed: () => showQuickSettings(context),
-              icon: const Icon(Icons.tune_rounded),
+              tooltip: tr('اللغة', 'Language'),
+              onPressed: () => showLanguageSheet(context),
+              icon: const Icon(Icons.language),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             IconButton.filledTonal(
-              tooltip: tr('تحديث الموقع', 'Update location'),
-              onPressed: _locationLoading ? null : () async {
-                final ok = await _ensureLocation(refresh: true);
-                if (ok) await _loadNearbyProviders();
-              },
-              icon: const Icon(Icons.my_location_rounded),
+              tooltip: tr('المظهر', 'Theme'),
+              onPressed: () => showThemeSheet(context),
+              icon: const Icon(Icons.brightness_6_outlined),
             ),
             const SizedBox(width: 12),
           ],
@@ -307,12 +304,12 @@ class _HomeTabState extends State<HomeTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      userName == null || userName.isEmpty ? tr('أهلاً بك', 'Welcome') : tr('أهلاً، $userName', 'Hello, $userName'),
+                      userName == null || userName.isEmpty ? tr('أهلاً بك', 'Welcome') : tr('أهلاً، ${userName.split(' ').first}', 'Hello, ${userName.split(' ').first}'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w300,
-                        fontSize: 30,
+                        fontSize: 26,
                         color: colors.primary,
                       ),
                     ),
@@ -335,6 +332,7 @@ class _HomeTabState extends State<HomeTab> {
                     ),
                     if (query.isEmpty) ...[
                     const SizedBox(height: 18),
+                    if (_lat == null) ...[
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(19),
@@ -381,6 +379,7 @@ class _HomeTabState extends State<HomeTab> {
                         ]),
                       ]),
                     ),
+                    ],
                     const SizedBox(height: 22),
                     Row(children: [
                       Expanded(child: Text(tr('الأقرب إليك', 'Nearest to you'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900))),
@@ -390,7 +389,10 @@ class _HomeTabState extends State<HomeTab> {
                         label: Text(tr('الخريطة', 'Map')),
                       ),
                       if (_lat != null) TextButton.icon(
-                        onPressed: _nearbyLoading ? null : _loadNearbyProviders,
+                        onPressed: _nearbyLoading || _locationLoading ? null : () async {
+                          await _ensureLocation(refresh: true);
+                          await _loadNearbyProviders();
+                        },
                         icon: const Icon(Icons.refresh_rounded, size: 17),
                         label: Text(tr('تحديث', 'Refresh')),
                       ),
@@ -399,7 +401,7 @@ class _HomeTabState extends State<HomeTab> {
                     Text(tr('مقدمو خدمة موثّقون بالقرب من موقعك', 'Verified providers near your location'), style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                     const SizedBox(height: 11),
                     SizedBox(
-                      height: 172,
+                      height: _nearbyLoading || _nearbyProviders.isNotEmpty ? 172 : 100,
                       child: _nearbyLoading
                           ? const Row(children: [
                               Expanded(child: Shimmer(height: 172)),
