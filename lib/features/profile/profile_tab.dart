@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../core/services/locale_controller.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
@@ -6,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../auth/complete_profile_screen.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/theme_controller.dart';
+import '../../core/ui/quick_settings_sheet.dart';
 import '../subscription/subscription_screen.dart';
 import '../../core/services/session.dart';
 import '../../core/utils/friendly_error.dart';
@@ -42,7 +44,7 @@ class _LinkPhoneTileState extends State<LinkPhoneTile> {
     if (user == null) return;
     final phone = _phone.text.trim();
     if (!phone.startsWith('+') || phone.length < 8) {
-      _message('أدخل الرقم بالصيغة الدولية، مثال: +9627XXXXXXXX');
+      _message(tr('أدخل الرقم بالصيغة الدولية، مثال: +9627XXXXXXXX', 'Use the international format, e.g. +9627XXXXXXXX'));
       return;
     }
     setState(() => _busy = true);
@@ -54,10 +56,10 @@ class _LinkPhoneTileState extends State<LinkPhoneTile> {
             await user.linkWithCredential(credential);
             await FirebaseFirestore.instance.collection('users').doc(user.uid)
                 .collection('private').doc('contact').set({'phone': phone}, SetOptions(merge: true));
-            _message('تم ربط رقم الهاتف بحسابك الحالي.');
+            _message(tr('تم ربط رقم الهاتف بحسابك الحالي.', 'Phone number linked to your account.'));
           } on FirebaseAuthException catch (e) {
             _message(e.code == 'credential-already-in-use'
-                ? 'هذا الرقم مرتبط بحساب آخر. لا يمكن دمج الحسابين تلقائياً.'
+                ? tr('هذا الرقم مرتبط بحساب آخر. لا يمكن دمج الحسابين تلقائياً.', 'This number belongs to another account. Accounts cannot be merged automatically.')
                 : friendlyError(e));
           } finally {
             if (mounted) setState(() => _busy = false);
@@ -73,7 +75,7 @@ class _LinkPhoneTileState extends State<LinkPhoneTile> {
             _verificationId = id;
             _busy = false;
           });
-          _message('أدخل رمز SMS لإكمال ربط الرقم.');
+          _message(tr('أدخل رمز SMS لإكمال ربط الرقم.', 'Enter the SMS code to finish linking.'));
         },
         codeAutoRetrievalTimeout: (id) {
           _verificationId = id;
@@ -106,10 +108,10 @@ class _LinkPhoneTileState extends State<LinkPhoneTile> {
           _code.clear();
         });
       }
-      _message('تم ربط رقم الهاتف بحساب Google الحالي بنجاح.');
+      _message(tr('تم ربط رقم الهاتف بحساب Google الحالي بنجاح.', 'Phone number linked to your Google account.'));
     } on FirebaseAuthException catch (e) {
       _message(e.code == 'credential-already-in-use'
-          ? 'هذا الرقم مرتبط بحساب آخر. يلزم إجراء دمج حسابات آمن قبل المتابعة.'
+          ? tr('هذا الرقم مرتبط بحساب آخر. يلزم إجراء دمج حسابات آمن قبل المتابعة.', 'This number belongs to another account. A secure account merge is required.')
           : friendlyError(e));
     } catch (e) {
       _message(friendlyError(e));
@@ -123,25 +125,25 @@ class _LinkPhoneTileState extends State<LinkPhoneTile> {
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('ربط رقم الهاتف بحسابك', style: TextStyle(fontWeight: FontWeight.bold)),
+        Text(tr('ربط رقم الهاتف بحسابك', 'Link your phone number'), style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        const Text('اربط رقمك بحساب Google الحالي حتى تستخدمه كوسيلة استرداد/دخول بديلة دون إنشاء UID جديد.'),
+        Text(tr('اربط رقمك بحساب Google الحالي حتى تستخدمه كوسيلة استرداد/دخول بديلة دون إنشاء UID جديد.', 'Link your number as another way to sign in and recover your account.')),
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(labelText: 'رقم الهاتف مع رمز الدولة'),
+          decoration: InputDecoration(labelText: tr('رقم الهاتف مع رمز الدولة', 'Phone number with country code')),
         ),
         if (_verificationId != null)
           TextField(
             controller: _code,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'رمز SMS'),
+            decoration: InputDecoration(labelText: tr('رمز SMS', 'SMS code')),
           ),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _busy ? null : (_verificationId == null ? _startLink : _confirmLink),
-          child: Text(_busy ? 'يرجى الانتظار...' : (_verificationId == null ? 'إرسال رمز وربط الهاتف' : 'تأكيد وربط الهاتف')),
+          child: Text(_busy ? tr('يرجى الانتظار...', 'Please wait...') : (_verificationId == null ? tr('إرسال رمز وربط الهاتف', 'Send code and link phone') : tr('تأكيد وربط الهاتف', 'Confirm and link phone'))),
         ),
       ]),
     ),
@@ -174,14 +176,14 @@ class _LinkGoogleTileState extends State<LinkGoogleTile> {
       await user.linkWithCredential(credential);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم ربط Google بحسابك الحالي بنجاح.')),
+          SnackBar(content: Text(tr('تم ربط Google بحسابك الحالي بنجاح.', 'Google linked to your account.'))),
         );
       }
     } on FirebaseAuthException catch (e) {
       final message = e.code == 'credential-already-in-use'
-          ? 'حساب Google مرتبط بحساب آخر. لا يمكن دمج الحسابين تلقائياً.'
+          ? tr('حساب Google مرتبط بحساب آخر. لا يمكن دمج الحسابين تلقائياً.', 'That Google account belongs to another user. Accounts cannot be merged automatically.')
           : e.code == 'provider-already-linked'
-              ? 'حساب Google مرتبط مسبقاً.'
+              ? tr('حساب Google مرتبط مسبقاً.', 'Google is already linked.')
               : friendlyError(e);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
@@ -195,8 +197,8 @@ class _LinkGoogleTileState extends State<LinkGoogleTile> {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: const Icon(Icons.account_circle_outlined),
-      title: const Text('ربط حساب Google'),
-      subtitle: const Text('إذا أنشأت حسابك برقم الهاتف، اربط Google به للاحتفاظ بنفس UID.'),
+      title: Text(tr('ربط حساب Google', 'Link Google account')),
+      subtitle: Text(tr('إذا أنشأت حسابك برقم الهاتف، اربط Google به للاحتفاظ بنفس UID.', 'If you signed up by phone, link Google to keep the same account.')),
       trailing: _busy
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.link),
@@ -212,14 +214,14 @@ class ProfileTab extends StatelessWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف الحساب نهائيًا'),
-        content: const Text('سيتم حذف بياناتك وطلباتك وملف المزوّد بشكل نهائي. هل أنت متأكد؟'),
+        title: Text(tr('حذف الحساب نهائيًا', 'Delete account permanently')),
+        content: Text(tr('سيتم حذف بياناتك وطلباتك وملف المزوّد بشكل نهائي. هل أنت متأكد؟', 'Your data, requests and provider profile will be permanently deleted. Are you sure?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء', 'Cancel'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حذف الحساب'),
+            child: Text(tr('حذف الحساب', 'Delete account')),
           ),
         ],
       ),
@@ -254,36 +256,13 @@ class ProfileTab extends StatelessWidget {
     }
   }
 
-  void _chooseTheme(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        Widget option(String label, IconData icon, ThemeMode value) => ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              trailing: ThemeController.mode.value == value ? const Icon(Icons.check) : null,
-              onTap: () {
-                ThemeController.set(value);
-                Navigator.pop(sheetContext);
-              },
-            );
-        return SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            option('نهاري', Icons.light_mode, ThemeMode.light),
-            option('ليلي', Icons.dark_mode, ThemeMode.dark),
-            option('حسب إعدادات الجهاز', Icons.phone_android, ThemeMode.system),
-          ]),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(context); // rebuild when the language changes
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('حسابي')),
+      appBar: AppBar(title: Text(tr('حسابي', 'Account'))),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
         builder: (context, snap) {
@@ -293,7 +272,7 @@ class ProfileTab extends StatelessWidget {
             children: [
               ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text((data['name'] ?? 'مستخدم') as String),
+                title: Text((data['name'] ?? tr('مستخدم', 'User')) as String),
                 subtitle: Text((data['city'] ?? '') as String),
               ),
               const Divider(),
@@ -303,7 +282,7 @@ class ProfileTab extends StatelessWidget {
               const SizedBox(height: 8),
               ListTile(
                 leading: const Icon(Icons.edit),
-                title: const Text('تحديث الملف أو التسجيل كمزوّد'),
+                title: Text(tr('تحديث الملف أو التسجيل كمزوّد', 'Edit profile or become a provider')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -319,7 +298,7 @@ class ProfileTab extends StatelessWidget {
                   }
                   return ListTile(
                     leading: const Icon(Icons.workspace_premium),
-                    title: const Text('اشتراكي'),
+                    title: Text(tr('اشتراكي', 'My subscription')),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
@@ -327,37 +306,43 @@ class ProfileTab extends StatelessWidget {
                   );
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(tr('اللغة', 'Language')),
+                subtitle: Text(tr('العربية', 'English')),
+                onTap: () => showLanguageSheet(context),
+              ),
               ValueListenableBuilder<ThemeMode>(
                 valueListenable: ThemeController.mode,
                 builder: (context, mode, _) => ListTile(
-                  leading: Icon(mode == ThemeMode.dark ? Icons.dark_mode : Icons.light_mode),
-                  title: const Text('المظهر'),
+                  leading: const Icon(Icons.brightness_6_outlined),
+                  title: Text(tr('المظهر', 'Theme')),
                   subtitle: Text(mode == ThemeMode.dark
-                      ? 'ليلي'
+                      ? tr('ليلي', 'Dark')
                       : mode == ThemeMode.light
-                          ? 'نهاري'
-                          : 'حسب إعدادات الجهاز'),
-                  onTap: () => _chooseTheme(context),
+                          ? tr('نهاري', 'Light')
+                          : tr('حسب إعدادات الجهاز', 'Use device setting')),
+                  onTap: () => showThemeSheet(context),
                 ),
               ),
               ListTile(
                 leading: const Icon(Icons.description_outlined),
-                title: const Text('شروط الاستخدام'),
+                title: Text(tr('شروط الاستخدام', 'Terms of Use')),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LegalScreen.terms())),
               ),
               ListTile(
                 leading: const Icon(Icons.privacy_tip_outlined),
-                title: const Text('سياسة الخصوصية'),
+                title: Text(tr('سياسة الخصوصية', 'Privacy Policy')),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LegalScreen.privacy())),
               ),
               ListTile(
                 leading: const Icon(Icons.logout),
-                title: const Text('تسجيل الخروج'),
+                title: Text(tr('تسجيل الخروج', 'Sign out')),
                 onTap: signOutCompletely,
               ),
               ListTile(
                 leading: const Icon(Icons.delete_forever, color: Colors.red),
-                title: const Text('حذف حسابي نهائيًا', style: TextStyle(color: Colors.red)),
+                title: Text(tr('حذف حسابي نهائيًا', 'Delete my account'), style: TextStyle(color: Colors.red)),
                 onTap: () => _deleteAccount(context),
               ),
             ],
